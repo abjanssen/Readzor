@@ -26,7 +26,8 @@ def kmer_complexity_scan(sequence_arr, chunk_padding_bool, padding_mask_bool, km
     otherwise; N is then not a separate letter (it is encoded like A), as
     reads with N are expected to have been removed by --n-filter. In padded
     chunks, k-mer windows overlapping padding are excluded from both the
-    distinct count and the maximum.
+    distinct count and the maximum. Reads shorter than k hold no k-mer of
+    that length and cannot be judged for it, so they pass for that k.
 
     Args:
         sequence_arr (numpy.ndarray): A 2D array of ASCII sequence codes
@@ -50,8 +51,8 @@ def kmer_complexity_scan(sequence_arr, chunk_padding_bool, padding_mask_bool, km
             0 for low-complexity reads.
 
     Raises:
-        ValueError: If any k-mer length is greater than the chunk's row
-            width, or greater than 21.
+        ValueError: If any k-mer length is outside 1-21 (normally already
+            rejected by parse_args()).
     """
     n_reads, length = sequence_arr.shape
     if isinstance(kmer, str):
@@ -62,12 +63,8 @@ def kmer_complexity_scan(sequence_arr, chunk_padding_bool, padding_mask_bool, km
         kmer_list = [int(kmer)]
 
     for k in kmer_list:
-        if k > length:
-            raise ValueError(f"k-mer length {k} is greater than sequence length {length}")
-        if k > 21:
-            raise ValueError(
-                f"Chosen k-mer length {k} is too big, maximum safe k-mer is 21. "
-            )
+        if not 1 <= k <= 21:
+            raise ValueError(f"k-mer length {k} is out of range; it must be between 1 and 21.")
 
     global_passed = np.ones(n_reads, dtype=bool)
     mapping = np.zeros(256, dtype=np.int8)
@@ -92,8 +89,8 @@ def kmer_complexity_scan(sequence_arr, chunk_padding_bool, padding_mask_bool, km
         if not np.any(global_passed):
             break
         if k > length:
-            raise ValueError(f"k-mer length {k} is greater than sequence length {length}")
-            
+            continue
+
         max_kmers = length - k + 1
         alphabet_size = 5 if allow_n else 4
         max_possible_unique = min(max_kmers, alphabet_size**k)
@@ -133,7 +130,7 @@ def kmer_complexity_scan(sequence_arr, chunk_padding_bool, padding_mask_bool, km
 
             denom = np.minimum(valid_kmer_counts, alphabet_size**k)
 
-            ratio = np.where(denom > 0, unique_counts / denom, 0.0)
+            ratio = np.where(denom > 0, unique_counts / np.maximum(denom, 1), 1.0)
             global_passed &= (ratio >= (low_complex_cutoff / 100))
 
     second_array = np.where(global_passed, length, 0).astype(np.int32)

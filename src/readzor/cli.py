@@ -9,16 +9,11 @@ import sys
 from readzor.constants import DEFAULT_ADAPTERS, FULL_AUTO_OVERRIDES, FULL_AUTO_PRESERVED_DESTS, VERSION
 from readzor.log import setup_logging
 
-# Startup speed: only lightweight modules are imported at module level, so
-# that --help, --version and --list-adapters return quickly. The processing
-# machinery (runner, fastq_io, adapter_setup, multiprocessing, ...) is
-# imported inside the functions that need it, once a real run is certain.
-
 logger = logging.getLogger(__name__)
 
 CITATION = (
     "Axel B. Janssen\n"
-    "Readzor: A modular and user-friendly Swiss-army knife approach to short-read sequencing processing.\n"
+    "Readzor\n"
     "2026\n"
     "https://doi.org/10.5281/zenodo.22336649"
 )
@@ -247,7 +242,9 @@ def parse_args():
       - The start/end settings of set-length, quality-dependent and
         homopolymer end trimming take their specific value if given, and
         otherwise the matching "both" value (--cut-both,
-        --endqual-min-both, --poly-length-both, --poly-bases-both).
+        --endqual-min-both, --poly-length-both, --poly-bases-both). If
+        neither is given, the homopolymer end falls back to "G" and 10.
+      - --kmer-size is parsed into a list of integers; each must be 1-21.
       - --n-filter means N is no longer counted as a separate letter in
         k-mer complexity filtering ("allow_n_kmer").
       - --adapter-group "all" selects every built-in group.
@@ -274,8 +271,8 @@ def parse_args():
         warning to stdout that other options are ignored (--verbose is
         reset by full-auto too, so this is always printed). Calls
         parser.error() (which exits with status 2) if no input can be
-        found, if --input-paired has an odd number of files, or if piped
-        stdin is empty. May create a temporary file holding stdin data.
+        found, if --input-paired has an odd number of files, if
+        --kmer-size is invalid, or if piped stdin is empty. May create a temporary file holding stdin data.
 
     Raises:
         ValueError: If an adapter FASTA file is malformed or empty, or an
@@ -508,7 +505,7 @@ def parse_args():
         help='[STR] Base(s) to check for a homopolymer run at start of read. Comma-separated bases are checked independently. Default: none.'
     )
     homopolymer_nucleotide_trimming.add_argument(
-        "--poly-bases-end", "-pbe", type = str, default = "G", metavar = "",
+        "--poly-bases-end", "-pbe", type = str, default = None, metavar = "",
         help='[STR] Base(s) to check for a homopolymer run at end of read. Comma-separated bases are checked independently. Default: "G".'
     )
     homopolymer_nucleotide_trimming.add_argument(
@@ -520,7 +517,7 @@ def parse_args():
         help="[INT] Minimum length of homopolymer run at start of read required to trigger trimming. Default: 0."
     )
     homopolymer_nucleotide_trimming.add_argument(
-        "--poly-length-end", "-ple", type = int, default = 10, metavar = "",
+        "--poly-length-end", "-ple", type = int, default = None, metavar = "",
         help="[INT] Minimum length of homopolymer run at end of read required to trigger trimming. Default: 10."
     )
     homopolymer_nucleotide_trimming.add_argument(
@@ -737,11 +734,12 @@ def parse_args():
         if not args.verbose:
             print("[WARNING] --full-auto/-GO specified; ignoring all other input parameters (except input file parameters).")
             
-    def priority_arguments(specific, both):
+    def priority_arguments(specific, both, default=None):
         if specific is not None:
             return specific
-        else:
+        if both is not None:
             return both
+        return default
 
     parameters = {}
     parameters["testrun"] = args.testrun
@@ -774,7 +772,13 @@ def parse_args():
     parameters["mgi_instrument"] = args.mgi_instrument
     parameters["mgi_run"] = args.mgi_run
     parameters["kmer_filter_flag"] = args.kmer_filter_flag
-    parameters["kmer_size"] = args.kmer_size
+    try:
+        kmer_sizes = [int(k) for k in str(args.kmer_size).split(",") if k.strip()]
+    except ValueError:
+        parser.error(f"argument --kmer-size: expected comma-separated integers, got '{args.kmer_size}'.")
+    if not kmer_sizes or any(not 1 <= k <= 21 for k in kmer_sizes):
+        parser.error(f"argument --kmer-size: every k-mer length must be between 1 and 21, got '{args.kmer_size}'.")
+    parameters["kmer_size"] = kmer_sizes
     parameters["kmer_cutoff"] = args.kmer_cutoff
     parameters["allow_n_kmer"] = not args.n_filter
     parameters["cut_flag"] = args.cut_flag
@@ -812,9 +816,9 @@ def parse_args():
     parameters["endqual_min_start"] = priority_arguments(args.endqual_min_start, args.endqual_min_both)
     parameters["endqual_min_end"] = priority_arguments(args.endqual_min_end, args.endqual_min_both)
     parameters["poly_length_start"] = priority_arguments(args.poly_length_start, args.poly_length_both)
-    parameters["poly_length_end"] = priority_arguments(args.poly_length_end, args.poly_length_both)
+    parameters["poly_length_end"] = priority_arguments(args.poly_length_end, args.poly_length_both, default=10)
     parameters["poly_bases_start"] = priority_arguments(args.poly_bases_start, args.poly_bases_both)
-    parameters["poly_bases_end"] = priority_arguments(args.poly_bases_end, args.poly_bases_both)
+    parameters["poly_bases_end"] = priority_arguments(args.poly_bases_end, args.poly_bases_both, default="G")
     parameters["adapter_per_read"] = None
     
     if parameters["gzip_output"]:
