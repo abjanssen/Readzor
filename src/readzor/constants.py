@@ -6,7 +6,7 @@ because ACTIVE_PROGRESS_TRACKER and WORKER_PARAMETERS are reassigned during a ru
 and a by-name import would keep the old value.
 """
 
-VERSION = "0.7.5"
+VERSION = "0.8.0"
 DEFAULT_ADAPTERS = [
     ["AmpliSeq", [
         ["AmpliSeq", "CTGTCTCTTATACACATCT"]  #https://support-docs.illumina.com/SHARE/AdapterSequences/Content/AmpliSeq-Sequences.htm
@@ -48,6 +48,7 @@ FULL_AUTO_OVERRIDES = {
     "gzip": True,
     "progress": True
 }
+DEFAULT_GZIP_RATIO = 4
 PHRED_ALLOWED = bytes(range(33, 127))
 NUCL_ATCG = b"ATCG"
 NUCL_ATCGN = b"ATCGN"

@@ -16,7 +16,6 @@ Designed with the user and speed in mind, it detects read pairing, Phred offsets
 
 Readzor aims to make read trimming straightforward for beginners while giving experienced users fine-grained control over every step.
 Please note that by default all processing modules are <ins>**OFF**</ins>, so you decide exactly which filtering and trimming steps are applied to your reads.
-
 <br clear="left">
 
 ## Contents
