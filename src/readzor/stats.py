@@ -322,14 +322,10 @@ def multiqc_sample(row):
 
 def write_multiqc(output_dir, columns, rows):
     """
-    Write the hidden MultiQC files into output_dir: a few summary columns
-    for MultiQC's General Statistics table (MULTIQC_FILENAME), every summary
-    column as a "Readzor statistics" table (MULTIQC_TABLE_FILENAME), and the
-    Readzor version for the report's software versions table
-    (MULTIQC_VERSIONS_FILENAME). The "input" column becomes the sample
-    name. NA cells are left out. The table gives no headers, so MultiQC takes
-    its columns from the data and combines them across runs that used
-    different modules.
+    Write hidden MultiQC files into output_dir: 
+        summary columns for MultiQC's General Statistics table (MULTIQC_FILENAME), 
+        every summary column as a "Readzor statistics" table (MULTIQC_TABLE_FILENAME),
+        and the Readzor version for the report's software versions table (MULTIQC_VERSIONS_FILENAME). 
     """
     general = {
         multiqc_sample(row): {column: row[column] for column in MULTIQC_COLUMNS if row[column] != NA}
