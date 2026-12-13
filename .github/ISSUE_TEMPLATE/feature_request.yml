@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new option, output or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem or use case, for example the kind of data or pipeline you work with.
+    validations:
+      required: false
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How you imagine it working, for example a new flag and what it would do.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Current workaround or other tools
+      description: Do you have a current method for this feature, or is there another tool that does similar?
+    validations:
+      required: false

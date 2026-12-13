@@ -2,7 +2,7 @@ FROM python:3.14.7-slim
 ARG VERSION=latest
 LABEL maintainer="Axel B. Janssen" \
       version="${VERSION}" \
-      description="Readzor"
+      org.opencontainers.image.description="Readzor: fast, modular FASTQ trimming and filtering"
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y --no-install-recommends \

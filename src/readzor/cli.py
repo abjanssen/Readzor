@@ -382,7 +382,7 @@ def parse_args():
     )  
     output_group.add_argument(
         "--stats", action="store_true", default=False,
-        help="[FLAG] Write detailed summary read trimming statistics. Default: off."
+        help="[FLAG] Write detailed summary read trimming statistics. Also produces (hidden) MultiQC files. Default: off."
     )
 
     general_quality_group = parser.add_argument_group(

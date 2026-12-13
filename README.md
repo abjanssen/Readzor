@@ -156,7 +156,7 @@ Filtered sequences can be either written to file, or output to stdout. Setting -
 `--stdout` [FLAG]: Stream resulting FASTQ reads to stdout. Forces --interleaved-out and --discard-singles for paired and interleaved files. Overrides --verbose, --progress, and --write-rejected to off. Overridden to 'off' by --gzip. Note: all files will be streamed one after another, without any separators. Default: off.\
 `--write-rejected` [FLAG]: Write rejected reads to file. Either one (for unpaired and when --interleaved-out is set), or two (for forward and reverse reads) are produced. Overridden to 'off' when --stdout is set. Default: off.\
 `--discard-singles` [FLAG]: Discard single leftover reads. For paired and interleaved reads, single surviving reads will be discarded instead of written to a separate file. No effect on unpaired read filtering. Default: off.\
-`--stats` [FLAG]: Write detailed summary read trimming statistics. Default: off.
+`--stats` [FLAG]: Write detailed summary read trimming statistics, and (hidden) MultiQC files. Default: off.
              
 ### General quality filters
 Filters raw input, or trimmed output sequences for overall parameters. When a read does not pass these filters, it is discarded entirely.\

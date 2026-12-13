@@ -6,7 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "Readzor"
 description = "A Python3 program for fully automatic trimming and quality control of short read sequences."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 keywords = ["short read sequencing", "illumina", "quality control", "read trimming", "adapter trimming", "readzor"]
 authors = [{ name = "Axel B. Janssen", email = "janssen.axel@gmail.com" }]
 maintainers = [{ name = "Axel B. Janssen", email = "janssen.axel@gmail.com" }]
@@ -14,9 +15,9 @@ maintainers = [{ name = "Axel B. Janssen", email = "janssen.axel@gmail.com" }]
 dynamic = ["version"]
 
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
-  "Topic :: Software Development :: Build Tools",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
   "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
   "Programming Language :: Python :: 3",
 ]
@@ -31,7 +32,11 @@ version = {attr = "readzor.constants.VERSION"}
 
 [project.urls]
 "GitHub" = "https://github.com/abjanssen/readzor"
+"Issues" = "https://github.com/abjanssen/readzor/issues"
+"Docker image" = "https://github.com/abjanssen/readzor/pkgs/container/readzor"
+"Bioconda" = "https://bioconda.github.io/recipes/readzor/README.html"
+"DOI" = "https://doi.org/10.5281/zenodo.22336649"
 
 [project.scripts]
 readzor = "readzor.cli:main"
-Readzor = "readzor.cli:main"
+

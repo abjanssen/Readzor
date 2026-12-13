@@ -1,0 +1,85 @@
+name: Bug report
+description: Readzor crashed, gave an error, or produced wrong or unexpected output.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. The details below help reproduce it.
+        Before you submit, please first check that it still happens with the latest Readzor version.
+
+  - type: input
+    id: version
+    attributes:
+      label: Readzor version
+      description: Output of `readzor --version`.
+      placeholder: "X.X.X"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install Readzor?
+      options:
+        - pip / uv / pipx
+        - Bioconda (conda / mamba)
+        - Docker image (ghcr.io/abjanssen/readzor)
+        - BioContainers image (quay.io/biocontainers/readzor)
+        - Apptainer / Singularity
+        - From source (git clone)
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command you ran.
+      render: shell
+      placeholder: readzor -i sample_R1.fastq.gz sample_R2.fastq.gz --adapter-filter-flag --endqual-filter-flag -t 8
+    validations:
+      required: false
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the full error message if there was one.
+    validations:
+      required: false
+
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Python version
+      description: For example "Ubuntu 24.04, Python 3.14" or "macOS 15 (Apple Silicon), Python 3.13". Mention if you ran it on an HPC cluster (SLURM, PBS, ...).
+    validations:
+      required: false
+
+  - type: textarea
+    id: input
+    attributes:
+      label: Input data
+      description: |
+        Paired or single-end, interleaved, gzipped or not, sequencing platform, read length and number of reads.
+        If you can, attach a small FASTQ file (10-20 reads) that shows the problem, as .fastq.gz or .txt.
+    validations:
+      required: false
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Readzor log
+      description: Paste or attach `Readzor_log.txt` from the output folder (and `results_summary.txt` if the problem is about statistics).
+    validations:
+      required: false
+      
+  - type: textarea
+    id: free_text
+    attributes:
+      label: Describe the problem
+      description: Please leave a detailed description of the problem that occured.
+    validations:
+      required: false
