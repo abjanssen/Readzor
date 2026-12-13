@@ -9,6 +9,8 @@ and one per adapter sequence. Cells that do not apply are "NA".
 """
 
 import csv
+import json
+import os
 
 import numpy as np
 
@@ -29,6 +31,14 @@ BASE_COLUMNS = [
     "mean_read_qual_pre", "mean_read_qual_post", "median_read_qual_pre", "median_read_qual_post",
 ]
 MODULE_FIELDS = ["reads_trimmed", "reads_trimmed_percent", "bases_trimmed", "bases_trimmed_percent", "decisive_reads"]
+MULTIQC_FILENAME = ".readzor_mqc.json"
+MULTIQC_TABLE_FILENAME = ".readzor_table_mqc.json"
+MULTIQC_COLUMNS = {
+    "reads_post": {"title": "Reads kept", "format": "{:,.0f}"},
+    "reads_kept_percent": {"title": "% Reads kept", "min": 0, "max": 100, "suffix": "%", "scale": "RdYlGn"},
+    "bases_kept_percent": {"title": "% Bases kept", "min": 0, "max": 100, "suffix": "%", "scale": "RdYlGn"},
+    "mean_length_post": {"title": "Mean length", "suffix": " bp"},
+}
 
 def new_read_stats():
     """Empty statistics for one mate of an input (or an unpaired input)."""
@@ -299,3 +309,47 @@ def write_summary(path, file_stats, collector=None, display_name=None):
         writer = csv.DictWriter(summary_file, fieldnames=columns, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+    write_multiqc(os.path.dirname(path), columns, rows)
+    
+def multiqc_sample(row):
+    """MultiQC sample name: the input, with _R1/_R2 added for paired and interleaved mates."""
+    return row["input"] if row["mate"] == "all" else f"{row['input']}_{row['mate']}"
+
+def write_multiqc(output_dir, columns, rows):
+    """
+    Write the two hidden MultiQC custom-content files into output_dir:
+    a few summary columns for MultiQC's General Statistics table
+    (MULTIQC_FILENAME), and every summary column as a "Readzor statistics"
+    table (MULTIQC_TABLE_FILENAME). The "input" column becomes the sample
+    name. NA cells are left out. The table gives no headers, so MultiQC takes
+    its columns from the data and combines them across runs that used
+    different modules.
+    """
+    general = {
+        multiqc_sample(row): {column: row[column] for column in MULTIQC_COLUMNS if row[column] != NA}
+        for row in rows
+    }
+    table_columns = [column for column in columns if column != "input"]
+    table = {
+        multiqc_sample(row): {column: row[column] for column in table_columns if row[column] != NA}
+        for row in rows
+    }
+    sections = {
+        MULTIQC_FILENAME: {
+            "id": "readzor",
+            "plot_type": "generalstats",
+            "pconfig": [{column: dict(config, namespace="Readzor")} for column, config in MULTIQC_COLUMNS.items()],
+            "data": general,
+        },
+        MULTIQC_TABLE_FILENAME: {
+            "id": "readzor_statistics",
+            "section_name": "Readzor statistics",
+            "description": "All statistics from Readzor's results_summary.txt, one row per input and mate.",
+            "plot_type": "table",
+            "pconfig": {"id": "readzor_statistics_table", "title": "Readzor: statistics"},
+            "data": table,
+        },
+    }
+    for filename, content in sections.items():
+        with open(os.path.join(output_dir, filename), "w", encoding="utf-8") as multiqc_file:
+            json.dump(content, multiqc_file, indent=2)
