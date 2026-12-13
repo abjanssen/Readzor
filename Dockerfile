@@ -13,8 +13,12 @@ RUN pip install --no-cache-dir --upgrade pip \
     && if [ "${VERSION}" = "latest" ] || [ "${VERSION}" = "main" ]; then \
          pip install --no-cache-dir readzor; \
        else \
-         pip install --no-cache-dir readzor=="${VERSION_CLEAN}"; \
-       fi
+         for i in 1 2 3 4 5; do \
+           pip install --no-cache-dir readzor=="${VERSION_CLEAN}" && break || sleep 30; \
+         done; \
+       fi \
+    && readzor --version
 WORKDIR /data
 ENTRYPOINT ["readzor"]
 CMD ["--help"]
+STOPSIGNAL SIGINT

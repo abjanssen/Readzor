@@ -587,3 +587,45 @@ def open_fastq_writer(filepath, output_dir, gzip_output):
         filename = filename.replace("_filtered", "")
     out_filepath = os.path.join(output_dir, filename)
     return open(out_filepath, "xb")
+
+def estimate_gzip_ratio(filepath, sample_limit_bytes=50 * 1024 * 1024, chunk_size_bytes=1024 * 1024):
+    """
+    Estimate the uncompressed/compressed size ratio of a gzip file by
+    decompressing up to ``sample_limit_bytes`` from its start.
+
+    If less than ``chunk_size_bytes`` could be decompressed, or the file
+    cannot be read as gzip, ``default_ratio`` is returned instead. The result
+    is cached in ESTIMATED_ZIP_RATIO, keyed by ``filepath``, and reused on
+    later calls.
+
+    Args:
+        filepath (str): Path to a gzip-compressed file.
+        default_ratio (float): Ratio used when the sample is unreliable.
+        sample_limit_bytes (int): Maximum uncompressed bytes to sample.
+        chunk_size_bytes (int): Bytes per read; also the minimum sample size.
+
+    Returns:
+        float: Estimated compression ratio.
+    """
+    if filepath in constants.ESTIMATED_ZIP_RATIO:
+        return constants.ESTIMATED_ZIP_RATIO[filepath]
+    compressed_bytes = 0
+    uncompressed_bytes = 0
+    try:
+        with open(filepath, 'rb') as raw_file:
+            decompressor = igzip.GzipFile(fileobj=raw_file)
+            while uncompressed_bytes < sample_limit_bytes:
+                chunk = decompressor.read(chunk_size_bytes)
+                if not chunk:
+                    break
+                uncompressed_bytes += len(chunk)
+            compressed_bytes = raw_file.tell()
+    except (OSError, EOFError):
+        compressed_bytes = 0
+
+    if compressed_bytes == 0 or uncompressed_bytes < chunk_size_bytes:
+        ratio = constants.DEFAULT_GZIP_RATIO
+    else:
+        ratio = uncompressed_bytes / compressed_bytes
+    constants.ESTIMATED_ZIP_RATIO[filepath] = ratio
+    return ratio

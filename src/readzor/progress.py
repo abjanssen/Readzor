@@ -6,12 +6,10 @@ import shutil
 import sys
 import time
 
-from isal import igzip
-
 from readzor import constants
-from readzor.fastq_io import lazy_fastq_blobs, parse_blob
+from readzor.fastq_io import estimate_gzip_ratio, lazy_fastq_blobs, parse_blob
 
-def count_reads_estimated(filepath, sample_size=50, default_gzip_ratio=4, gzip_sample_bytes=50 * 1024 * 1024):
+def count_reads_estimated(filepath, sample_size=50):
     """
     Estimate the number of reads in a FASTQ file.
 
@@ -22,23 +20,19 @@ def count_reads_estimated(filepath, sample_size=50, default_gzip_ratio=4, gzip_s
     it. The estimated uncompressed file size is then divided by this value.
 
     For gzip files, the uncompressed size is estimated as the file size
-    times a compression ratio, measured by decompressing up to
-    ``gzip_sample_bytes`` from the start of the file. If less than 1 MiB
-    could be decompressed, ``default_gzip_ratio`` is used instead.
+    times the ratio from estimate_gzip_ratio(), which samples the start of
+    the file and falls back to DEFAULT_GZIP_RATIO if the sample is too
+    small or unreadable.
 
     Requires GZIP_DETECTION[filepath] to be set (see input_handler()).
-    Stores the bytes-per-read estimate in ESTIMATED_BYTE_PER_READ and, for
-    gzip files, the compression ratio in ESTIMATED_ZIP_RATIO, both keyed
-    by ``filepath``.
+    Stores the bytes-per-read estimate in ESTIMATED_BYTE_PER_READ, keyed
+    by ``filepath``. For gzip files, estimate_gzip_ratio() also caches the
+    compression ratio in ESTIMATED_ZIP_RATIO.
 
     Args:
         filepath (str): Path to the FASTQ file (plain or gzip-compressed).
         sample_size (int): Maximum number of records sampled for the
             bytes-per-read estimate. Defaults to 50.
-        default_gzip_ratio (float): Compression ratio used when the gzip
-            sample is too small to be reliable. Defaults to 4.
-        gzip_sample_bytes (int): Number of uncompressed bytes to decompress
-            when measuring the gzip ratio. Defaults to 50 MiB.
 
     Returns:
         int: Estimated number of reads in the file, always >= 1.
@@ -55,21 +49,7 @@ def count_reads_estimated(filepath, sample_size=50, default_gzip_ratio=4, gzip_s
 
     file_size = os.path.getsize(filepath)
     if constants.GZIP_DETECTION[filepath]:
-        compressed = 0
-        uncompressed = 0
-        with open(filepath, 'rb') as raw:
-            decompressor = igzip.GzipFile(fileobj=raw)
-            while uncompressed < gzip_sample_bytes:
-                chunk = decompressor.read(1024 * 1024)
-                if not chunk:
-                    break
-                uncompressed += len(chunk)
-            compressed = raw.tell()
-        if compressed == 0 or uncompressed < 1024 * 1024:
-            ratio = default_gzip_ratio
-        else:
-            ratio = uncompressed / compressed
-        constants.ESTIMATED_ZIP_RATIO[filepath] = ratio
+        ratio = estimate_gzip_ratio(filepath)
         estimated_uncompressed_size = file_size * ratio
     else:
         estimated_uncompressed_size = file_size

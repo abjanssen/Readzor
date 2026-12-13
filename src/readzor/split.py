@@ -24,7 +24,7 @@ import traceback
 
 from readzor import constants
 from readzor import stats as S
-from readzor.fastq_io import basename_file, common_name_parts, find_paired_files, is_gz_file
+from readzor.fastq_io import estimate_gzip_ratio, basename_file, common_name_parts, find_paired_files, is_gz_file
 from readzor.progress import ProgressTracker, count_reads_estimated
 
 logger = logging.getLogger(__name__)
@@ -35,9 +35,7 @@ GZIP_SIZE_FACTOR = 4
 def resolve_inputs(parameters):
     """
     Detect gzip compression of every input and sort the unspecified files
-    into pairs, interleaved and unpaired files, as input_handler() would.
-    The result can be passed to input_handler() as explicit groups (with
-    unspecified_files=None).
+    into pairs, interleaved and unpaired files.
 
     Returns:
         tuple[list[str], list[tuple[str, str]], list[str]]: unpaired, paired
@@ -57,11 +55,14 @@ def resolve_inputs(parameters):
     return unpaired, paired, interleaved
 
 def input_weight(files):
-    """Estimated uncompressed size of an input, used to process large inputs first."""
+    """Estimated total uncompressed size of an input, used to process large inputs first."""
     weight = 0
     for file in files:
-        size = os.path.getsize(file)
-        weight += size * GZIP_SIZE_FACTOR if constants.GZIP_DETECTION[file] else size
+        file_size = os.path.getsize(file)
+        if constants.GZIP_DETECTION[file]:
+            weight += file_size * estimate_gzip_ratio(file)
+        else:
+            weight += file_size
     return weight
 
 def make_bundles(unpaired, paired, interleaved):
@@ -134,10 +135,6 @@ def coordinator_main(index, threads, parameters, output_dir, work_queue, result_
         coordinator_parameters = dict(parameters, threads=threads, show_progress=False)
         logger.info("Coordinator %d (pid %d) started with %d worker(s).", index + 1, os.getpid(), threads)
         n_done = 0
-        # One pool for all inputs of this coordinator, created while the
-        # coordinator is still small: a new pool per input would fork its
-        # workers from a coordinator that has grown while processing the
-        # previous inputs, so every later worker would start larger.
         with mp.Pool(threads, initializer=worker_initializer, initargs=(coordinator_parameters,)) as pool:
             while not abort.is_set():
                 bundle = work_queue.get()
