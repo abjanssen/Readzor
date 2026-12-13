@@ -509,6 +509,10 @@ This project is provided under the GNU General Public License v3.0 (GPLv3).
 Axel B. Janssen ([Google Scholar](https://scholar.google.com/citations?user=TWi-ysEAAAAJ&hl)/[GitHub](https://github.com/abjanssen/))
 
 ## Reference
+
+Coming soon!
+
+Until than, please use:
 Axel B. Janssen
 Readzor
 2026
