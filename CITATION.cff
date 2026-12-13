@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use Readzor, please cite it using the metadata below."
+type: software
+title: "Readzor"
+abstract: >-
+  A Python 3 program for fully automatic trimming and quality control
+  of short read sequences.
+authors:
+  - family-names: Janssen
+    given-names: Axel B.
+    email: janssen.axel@gmail.com
+    orcid: "https://orcid.org/0000-0002-9865-447X"
+doi: 10.5281/zenodo.22336649
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.22336649
+    description: "All versions of Readzor (always resolves to the latest release)"
+repository-code: "https://github.com/abjanssen/readzor"
+url: "https://pypi.org/project/readzor/"
+license: GPL-3.0-only
+keywords:
+  - short read sequencing
+  - illumina
+  - quality control
+  - read trimming
+  - adapter trimming
+  - fastq
+  - bioinformatics
