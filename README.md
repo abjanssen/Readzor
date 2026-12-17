@@ -5,6 +5,8 @@
 [![PyPI Downloads](https://img.shields.io/pepy/dt/readzor?label=PyPI%20downloads)](https://pypi.org/project/Readzor/)
 [![Bioconda Downloads](https://img.shields.io/conda/dn/bioconda/Readzor?label=Bioconda%20downloads&color=%2352b924)](https://anaconda.org/channels/bioconda/packages/readzor/overview)
 [![Docker Downloads](https://img.shields.io/badge/dynamic/json?url=https://ghcr-badge.elias.eu.org/api/abjanssen/Readzor/readzor&query=downloadCount&label=Docker%20downloads&color=%2352b924)](https://github.com/abjanssen/Readzor/pkgs/container/readzor)
+[![nf-core module](https://img.shields.io/badge/nf--core-module-24B064)](https://nf-co.re/modules/readzor)
+[![Tests](https://github.com/abjanssen/Readzor/actions/workflows/tests.yml/badge.svg)](https://github.com/abjanssen/Readzor/actions/workflows/tests.yml)
 
 # Welcome to Readzor
 
@@ -23,6 +25,7 @@ Please note that by default all processing modules are <ins>**OFF**</ins>, so yo
 - [Features](#features)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [Use in Nextflow](#Use-in-nextflow)
 - [Command line options](#command-line-options)
 - [Benchmarking](#benchmarking)
 - [Dependencies](#dependencies)
@@ -95,11 +98,23 @@ docker pull ghcr.io/abjanssen/readzor:latest
 docker run --rm ghcr.io/abjanssen/readzor:latest --version
 ```
  
+**Singularity / Apptainer**
+```bash
+singularity pull readzor.sif docker://ghcr.io/abjanssen/readzor:latest
+singularity run readzor.sif --version
+```
+`apptainer` accepts the same commands.
+
+**Nextflow / nf-core**\
+```bash
+nf-core modules install readzor
+```
+
 **From source**
 ```bash
 git clone https://github.com/abjanssen/Readzor.git
 pip install "numpy>=2.5.2" "isal>=1.8.0"
-cd readzor/src
+cd Readzor/src
 python -m readzor --version
 ```
 
@@ -126,6 +141,29 @@ readzor --input-files *.fq.gz --adapter-filter-flag --adapter-add my_adapters.fa
 # Stream through a pipeline
 cat reads.fastq | readzor --endqual-filter-flag --stdout > filtered.fastq
 ```
+
+## Use in Nextflow (nf-core module)
+Include it in your Nextflow workflow:
+```groovy
+include { READZOR } from '../modules/nf-core/readzor/main'
+
+READZOR ( ch_reads, 'standard' )
+```
+`ch_reads` emits `[ meta, reads ]`, as in other nf-core read-processing modules. The second input sets how the files are read:
+
+| `input_mode` | Input | Readzor option |
+|:--|:--|:--|
+| `standard` | One file per sample (`meta.single_end: true`) or an R1/R2 pair | `--input-unpaired` / `--input-paired` |
+| `interleaved` | One interleaved paired-end file per sample | `--input-interleaved` (written back out interleaved) |
+| `auto` | Either; Readzor detects the layout from the read headers | `--input-files` |
+
+Choose trimming modules and settings through `ext.args` in your pipeline's `modules.config`:
+```groovy
+withName: 'READZOR' {
+    ext.args = '--adapter-filter-flag --endqual-filter-flag --min-length-output 50'
+}
+```
+The module sets `--threads` (from `task.cpus`), `--gzip` and `--output` itself, so leave those out of `ext.args`. Outputs are the trimmed reads, singletons and rejected reads (when produced), the summary table and the log.
 
 ## Command line options 
 All modules are off by default. To use a module, specify a module flag. Further specification of module settings is possible using the appropriate options.
@@ -512,7 +550,7 @@ Axel B. Janssen ([Google Scholar](https://scholar.google.com/citations?user=TWi-
 
 Coming soon!
 
-Until than, please use:
+Until then, please use:
 Axel B. Janssen
 Readzor
 2026

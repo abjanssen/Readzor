@@ -422,6 +422,11 @@ def read_info_from_header(header):
         m = re.match(rb'([12]):.:', parts[1])
         if m:
             read_num = int(m.group(1))
+        else:
+            m = re.search(rb'/([12])$', header) or re.search(rb'/([12])$', base_id)
+            if m:
+                read_num = int(m.group(1))
+                base_id = re.sub(rb'/[12]$', b'', base_id)
     else:
         m = re.search(rb'/([12])$', header)
         if m:

@@ -457,7 +457,7 @@ def input_handler(unspecified_files, unpaired_files, paired_files, interleaved_f
         for handle in file_writing_handles.values():
             if not handle.closed:
                 if parameters["gzip_output"] and handle.tell() == 0:
-                    handle.write(igzip.compress(b""))
+                    handle.write(igzip.compress(b"",mtime=0))
                 handle.close()
     return file_stats, collector
 
