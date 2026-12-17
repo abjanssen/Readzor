@@ -1,121 +1,25 @@
-name: Compare version, test, publish to (Test)PyPI, create release, and push docker
+name: Release - publish to (Test)PyPI, create release, push Docker
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  check-and-build:
-    name: Extract version, validate, test, and build
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
-    outputs:
-      version: ${{ steps.get_version.outputs.VERSION }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.14.7"
-
-      - name: Install package editable
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e .
-
-      - name: Extract VERSION from package
-        id: get_version
-        run: |
-          RAW_VERSION=$(python -c "from readzor.constants import VERSION; print(VERSION)")
-          if [ -z "$RAW_VERSION" ]; then
-            echo "Failed to extract version from readzor.constants.VERSION" >&2
-            exit 1
-          fi
-          VERSION="v${RAW_VERSION}"
-          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Check version is newer than latest release
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.get_version.outputs.VERSION }}
-        run: |
-          LATEST_TAG=$(git ls-remote --tags origin 'v*' \
-            | sed 's/.*refs\/tags\///' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -t. -k1.2,1n -k2,2n -k3,3n \
-            | tail -n1)
-
-          echo "Latest existing tag: ${LATEST_TAG:-<none>}"
-          echo "New version: ${VERSION}"
-
-          if [ -z "$LATEST_TAG" ]; then
-            echo "No existing version tags found — treating ${VERSION} as the first release."
-          else
-            NEW_VER="${VERSION#v}"
-            OLD_VER="${LATEST_TAG#v}"
-
-            if [ "$NEW_VER" = "$OLD_VER" ]; then
-              echo "Version ${VERSION} is identical to the latest release ${LATEST_TAG}. Bump the version." >&2
-              exit 1
-            fi
-
-            HIGHEST=$(printf '%s\n%s\n' "$OLD_VER" "$NEW_VER" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)
-            if [ "$HIGHEST" != "$NEW_VER" ]; then
-              echo "Version ${VERSION} is not newer than the latest release ${LATEST_TAG}. Bump the version." >&2
-              exit 1
-            fi
-          fi
-
-          if git ls-remote --tags origin | grep -q "refs/tags/${VERSION}$"; then
-            echo "Tag ${VERSION} already exists on origin." >&2
-            exit 1
-          fi
-          if gh release view "$VERSION" >/dev/null 2>&1; then
-            echo "GitHub release ${VERSION} already exists." >&2
-            exit 1
-          fi
-
-      - name: Check version isn't already on PyPI
-        if: github.ref == 'refs/heads/main'
-        env:
-          RAW_VERSION: ${{ steps.get_version.outputs.VERSION }}
-        run: |
-          VER="${RAW_VERSION#v}"
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/Readzor/${VER}/json")
-          if [ "$STATUS" = "200" ]; then
-            echo "Version ${VER} is already published on PyPI. Bump the version before releasing." >&2
-            exit 1
-          fi
-
-      - name: Install test dependencies
-        run: |
-          pip install pytest
-
-      - name: Run tests
-        run: |
-          pytest tests/readzor_tests.py
-
-      - name: Build release distributions
-        run: |
-          python -m pip install build --user
-          python -m build
-
-      - name: Store the distribution packages
-        uses: actions/upload-artifact@v7
-        with:
-          name: python-package-distributions
-          path: dist/
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
 
   publish-to-pypi:
     name: Publish Python distribution to PyPI
-    needs: check-and-build
+    needs: ci
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -135,7 +39,7 @@ jobs:
 
   publish-to-testpypi:
     name: Publish Python distribution to TestPyPI
-    needs: check-and-build
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -153,30 +57,30 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
 
   create-release:
     name: Create GitHub Release
-    needs: [check-and-build, publish-to-pypi]
+    needs: [ci, publish-to-pypi]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
       - name: Create GitHub Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.check-and-build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.ci.outputs.version }}
         run: |
           gh release create "$VERSION" \
+            --target "$GITHUB_SHA" \
             --title "Release $VERSION" \
             --notes "Automated release generated for $VERSION"
 
   docker-build:
     name: Build and Push Docker Image
-    needs: [check-and-build, create-release]
+    needs: [ci, create-release]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -187,9 +91,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v3.5.0
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.3.0
@@ -209,7 +118,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=${{ needs.check-and-build.outputs.version }}
+            type=raw,value=${{ needs.ci.outputs.version }}
             type=raw,value=latest
           labels: |
             org.opencontainers.image.description=Readzor: fast, modular FASTQ trimming and filtering
@@ -220,7 +129,7 @@ jobs:
         id: build-and-push
         uses: docker/build-push-action@v7.3.0
         with:
-          build-args: VERSION=${{ needs.check-and-build.outputs.version }}
+          build-args: VERSION=${{ needs.ci.outputs.version }}
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
@@ -234,4 +143,4 @@ jobs:
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        run: echo "${TAGS}" | xargs -I {} cosign sign --yes {}@${DIGEST}
+        run: echo "${TAGS}" | xargs -I {} cosign sign --yes "{}@${DIGEST}"
