@@ -2,6 +2,19 @@ name: Release - publish to (Test)PyPI, create release, push Docker
 
 on:
   workflow_dispatch:
+    inputs:
+      test_linux:
+        description: Test on Linux (ubuntu-latest)
+        type: boolean
+        default: true
+      test_macos:
+        description: Test on macOS (macos-latest)
+        type: boolean
+        default: true
+      test_windows:
+        description: Test on Windows (windows-latest)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -14,13 +27,21 @@ jobs:
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
     with:
       release: true
+      test_linux: ${{ inputs.test_linux }}
+      test_macos: ${{ inputs.test_macos }}
+      test_windows: ${{ inputs.test_windows }}
 
   publish-to-pypi:
     name: Publish Python distribution to PyPI
     needs: ci
-    if: github.ref == 'refs/heads/main'
+    # Goes by the build result, not the whole CI result: a macOS job that
+    # never got a runner can mark CI as failed even though the gate passed.
+    if: ${{ !cancelled() && needs.ci.outputs.built == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -40,6 +61,7 @@ jobs:
   publish-to-testpypi:
     name: Publish Python distribution to TestPyPI
     needs: ci
+    if: ${{ !cancelled() && needs.ci.outputs.built == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -62,6 +84,7 @@ jobs:
   create-release:
     name: Create GitHub Release
     needs: [ci, publish-to-pypi]
+    if: ${{ !cancelled() && needs.publish-to-pypi.result == 'success' }}
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -81,7 +104,7 @@ jobs:
   docker-build:
     name: Build and Push Docker Image
     needs: [ci, create-release]
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.create-release.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
