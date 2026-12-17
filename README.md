@@ -6,7 +6,7 @@
 [![Bioconda Downloads](https://img.shields.io/conda/dn/bioconda/Readzor?label=Bioconda%20downloads&color=%2352b924)](https://anaconda.org/channels/bioconda/packages/readzor/overview)
 [![Docker Downloads](https://img.shields.io/badge/dynamic/json?url=https://ghcr-badge.elias.eu.org/api/abjanssen/Readzor/readzor&query=downloadCount&label=Docker%20downloads&color=%2352b924)](https://github.com/abjanssen/Readzor/pkgs/container/readzor)
 [![nf-core module](https://img.shields.io/badge/nf--core-module-24B064)](https://nf-co.re/modules/readzor)
-[![Tests](https://github.com/abjanssen/Readzor/actions/workflows/tests.yml/badge.svg)](https://github.com/abjanssen/Readzor/actions/workflows/tests.yml)
+[![CI](https://github.com/abjanssen/Readzor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/abjanssen/Readzor/actions/workflows/ci.yml)
 
 # Welcome to Readzor
 
