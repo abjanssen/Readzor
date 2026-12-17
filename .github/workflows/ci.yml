@@ -1,8 +1,6 @@
 name: CI - version check, test, build
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       test_linux:
