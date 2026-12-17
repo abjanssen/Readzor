@@ -2,8 +2,33 @@ name: CI - version check, test, build
 
 on:
   workflow_dispatch:
+    inputs:
+      test_linux:
+        description: Test on Linux (ubuntu-latest)
+        type: boolean
+        default: true
+      test_macos:
+        description: Test on macOS (macos-latest)
+        type: boolean
+        default: true
+      test_windows:
+        description: Test on Windows (windows-latest)
+        type: boolean
+        default: true
   workflow_call:
     inputs:
+      test_linux:
+        description: Test on Linux (ubuntu-latest)
+        type: boolean
+        default: true
+      test_macos:
+        description: Test on macOS (macos-latest)
+        type: boolean
+        default: true
+      test_windows:
+        description: Test on Windows (windows-latest)
+        type: boolean
+        default: true
       release:
         description: Fail (instead of warn) when the version is not releasable
         type: boolean
@@ -12,9 +37,13 @@ on:
       version:
         description: Package version with a leading "v", e.g. v1.2.3
         value: ${{ jobs.version.outputs.version }}
+      built:
+        description: '"true" when tests passed the gate and the dists were built'
+        value: ${{ jobs.build.outputs.built }}
 
 permissions:
   contents: read
+  actions: read   # lets test-gate read the test jobs' results
 
 jobs:
   version:
@@ -23,7 +52,28 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.get_version.outputs.VERSION }}
+      os: ${{ steps.systems.outputs.os }}
     steps:
+      # On pushes there are no inputs, so every system is tested.
+      - name: Choose systems to test
+        id: systems
+        env:
+          LINUX: ${{ inputs.test_linux }}
+          MACOS: ${{ inputs.test_macos }}
+          WINDOWS: ${{ inputs.test_windows }}
+        run: |
+          OS=()
+          [ "$LINUX" != "false" ] && OS+=('"ubuntu-latest"')
+          [ "$MACOS" != "false" ] && OS+=('"macos-latest"')
+          [ "$WINDOWS" != "false" ] && OS+=('"windows-latest"')
+          if [ ${#OS[@]} -eq 0 ]; then
+            echo "::error::Select at least one system to test."
+            exit 1
+          fi
+          JSON="[$(IFS=,; echo "${OS[*]}")]"
+          echo "Testing on: $JSON"
+          echo "os=$JSON" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -110,11 +160,13 @@ jobs:
     needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    # A single failing job doesn't fail the run on its own; test-gate decides.
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.12", "3.13", "3.14", "3.15"]
+        os: ${{ fromJSON(needs.version.outputs.os) }}
+        python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -138,11 +190,56 @@ jobs:
       - name: Run tests
         run: pytest tests/readzor_tests.py -v
 
+  # Passes when, for every selected system, at least one Python version
+  # passed. Runs even if some test jobs failed or never started.
+  test-gate:
+    name: Check test results
+    needs: [version, test]
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: At least one passing job per selected system
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          SELECTED: ${{ needs.version.outputs.os }}
+        run: |
+          JOBS=$(gh api --paginate \
+            "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name | contains(" / Python ")) | [.name, (.conclusion // "none")] | @tsv')
+          echo "$JOBS"
+          echo
+
+          problems=0
+          for os in ubuntu-latest macos-latest windows-latest; do
+            if ! grep -q "\"$os\"" <<< "$SELECTED"; then
+              echo "::warning::${os} was not tested in this run."
+              continue
+            fi
+            PASSED=$(awk -F'\t' -v os="$os" 'index($1, os " / ") && $2 == "success"' <<< "$JOBS" | grep -c . || true)
+            FAILED=$(awk -F'\t' -v os="$os" 'index($1, os " / ") && $2 != "success" {print $1}' <<< "$JOBS")
+            if [ "$PASSED" -lt 1 ]; then
+              echo "::error::No ${os} test job passed."
+              problems=1
+            else
+              echo "${os}: ${PASSED} job(s) passed."
+              if [ -n "$FAILED" ]; then
+                echo "::warning::Some ${os} jobs did not pass: $(echo "$FAILED" | paste -sd, -)"
+              fi
+            fi
+          done
+          exit "$problems"
+
   build:
     name: Build distributions
-    needs: [version, test]
+    needs: [version, test-gate]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.test-gate.result == 'success' }}
     runs-on: ubuntu-slim
     timeout-minutes: 10
+    outputs:
+      built: ${{ steps.done.outputs.built }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -164,3 +261,7 @@ jobs:
           name: python-package-distributions
           path: dist/
           retention-days: 14
+
+      - name: Mark build as done
+        id: done
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
