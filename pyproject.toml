@@ -38,4 +38,3 @@ version = {attr = "readzor.constants.VERSION"}
 
 [project.scripts]
 readzor = "readzor.cli:main"
-

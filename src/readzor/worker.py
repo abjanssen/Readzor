@@ -153,7 +153,7 @@ def process_unpaired_chunk(chunk, phred_offset, minimum_average_qual_post, gzip_
     if not valid_headers:
         rejected_data = b"".join(rejected_reads) if write_rejected else []
         if gzip_output and rejected_data:
-            rejected_data = igzip.compress(rejected_data, compresslevel=gzip_level)
+            rejected_data = igzip.compress(rejected_data, compresslevel=gzip_level, mtime=0)
         return b"", 0, rejected, rejected_data
     if parameters["mgi_convert_flag"]:
         valid_pluses = [b"+"] * len(valid_headers)
@@ -226,9 +226,9 @@ def process_unpaired_chunk(chunk, phred_offset, minimum_average_qual_post, gzip_
         rejected_reads = b"".join(rejected_reads)
     if gzip_output:
         try:
-            results = igzip.compress(results, compresslevel=gzip_level)
+            results = igzip.compress(results, compresslevel=gzip_level, mtime=0)
             if write_rejected:
-                rejected_reads = igzip.compress(rejected_reads, compresslevel=gzip_level)
+                rejected_reads = igzip.compress(rejected_reads, compresslevel=gzip_level, mtime=0)
         except Exception as e:
             raise RuntimeError(f"Compression failed inside worker: {str(e)}") from None
     return results, len_results, rejected, rejected_reads
@@ -585,17 +585,17 @@ def process_paired_chunk(chunks, phred_offset_1, phred_offset_2, gzip_output, gz
     if gzip_output:
         try:
             if paired_out_1:
-                paired_out_1 = igzip.compress(paired_out_1, compresslevel=gzip_level)
+                paired_out_1 = igzip.compress(paired_out_1, compresslevel=gzip_level, mtime=0)
             if paired_out_2:
-                paired_out_2 = igzip.compress(paired_out_2, compresslevel=gzip_level)
+                paired_out_2 = igzip.compress(paired_out_2, compresslevel=gzip_level, mtime=0)
             if rejected_R1:
-                rejected_R1 = igzip.compress(rejected_R1, compresslevel=gzip_level)
+                rejected_R1 = igzip.compress(rejected_R1, compresslevel=gzip_level, mtime=0)
             if rejected_R2:
-                rejected_R2 = igzip.compress(rejected_R2, compresslevel=gzip_level)
+                rejected_R2 = igzip.compress(rejected_R2, compresslevel=gzip_level, mtime=0)
             if singles_out_1:
-                singles_out_1 = igzip.compress(singles_out_1, compresslevel=gzip_level)
+                singles_out_1 = igzip.compress(singles_out_1, compresslevel=gzip_level, mtime=0)
             if singles_out_2:
-                singles_out_2 = igzip.compress(singles_out_2, compresslevel=gzip_level)
+                singles_out_2 = igzip.compress(singles_out_2, compresslevel=gzip_level, mtime=0)
         except Exception as e:
             raise RuntimeError(f"Compression failed inside worker: {str(e)}") from None
     return paired_out_1, paired_out_2, singles_out_1, singles_out_2, num_paired, num_R1_singles, num_R2_singles, rejected_1, rejected_2, rejected_R1, rejected_R2
