@@ -1,4 +1,4 @@
-name: CI - version check, test, build
+name: Build and Test
 
 on:
   workflow_dispatch:
@@ -43,7 +43,7 @@ on:
 
 permissions:
   contents: read
-  actions: read   # lets test-gate read the test jobs' results
+  actions: read
 
 jobs:
   version:
@@ -54,7 +54,6 @@ jobs:
       version: ${{ steps.get_version.outputs.VERSION }}
       os: ${{ steps.systems.outputs.os }}
     steps:
-      # On pushes there are no inputs, so every system is tested.
       - name: Choose systems to test
         id: systems
         env:
@@ -98,8 +97,6 @@ jobs:
           fi
           echo "VERSION=v${RAW_VERSION}" >> "$GITHUB_OUTPUT"
 
-      # Strict (fails the run) only when called by the release workflow on main.
-      # On pushes and manual CI runs it only warns, so unbumped commits stay green.
       - name: Check version is releasable
         env:
           GH_TOKEN: ${{ github.token }}
@@ -160,13 +157,12 @@ jobs:
     needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    # A single failing job doesn't fail the run on its own; test-gate decides.
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.version.outputs.os) }}
-        python-version: ["3.12", "3.13", "3.14"]
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -190,8 +186,6 @@ jobs:
       - name: Run tests
         run: pytest tests/readzor_tests.py -v
 
-  # Passes when, for every selected system, at least one Python version
-  # passed. Runs even if some test jobs failed or never started.
   test-gate:
     name: Check test results
     needs: [version, test]
@@ -256,11 +250,12 @@ jobs:
           python -m build
 
       - name: Store the distribution packages
+        if: ${{ inputs.release }}
         uses: actions/upload-artifact@v7
         with:
           name: python-package-distributions
           path: dist/
-          retention-days: 14
+          retention-days: 1
 
       - name: Mark build as done
         id: done

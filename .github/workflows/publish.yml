@@ -1,4 +1,4 @@
-name: Release - publish to (Test)PyPI, create release, push Docker
+name: Publish
 
 on:
   workflow_dispatch:
@@ -39,8 +39,6 @@ jobs:
   publish-to-pypi:
     name: Publish Python distribution to PyPI
     needs: ci
-    # Goes by the build result, not the whole CI result: a macOS job that
-    # never got a runner can mark CI as failed even though the gate passed.
     if: ${{ !cancelled() && needs.ci.outputs.built == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
