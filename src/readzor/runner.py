@@ -114,6 +114,10 @@ def input_handler(unspecified_files, unpaired_files, paired_files, interleaved_f
     unpaired = auto_unpaired + (unpaired_files or [])
     paired = auto_paired + (paired_files or [])
     interleaved = auto_interleaved + (interleaved_files or [])
+    if parameters["overlap_filter_flag"] and unpaired:
+        logger.warning(
+            "Overlap search needs paired or interleaved reads, and is skipped for these files: %s",
+            " ".join(os.path.basename(file) for file in unpaired))
     if progress_counter is not None:
         tracker = SharedCounterTracker(progress_counter)
     elif show_progress:
