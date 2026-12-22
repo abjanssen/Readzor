@@ -106,9 +106,10 @@ singularity run readzor.sif --version
 ```
 `apptainer` accepts the same commands.
 
-**Nextflow / nf-core**\
+**Nextflow / nf-core**
 ```bash
 nf-core modules install readzor
+grep 'readzor' modules/nf-core/readzor/environment.yml
 ```
 
 **From source**
